@@ -12,6 +12,11 @@ Tell Zia what you have; it tracks it on a node map, a calendar and a task list, 
 2. `python krefter_server.py`
 3. Open http://localhost:8765
 
+## Whiteboard
+
+`/board` is a plain whiteboard: click and type to write in marker, stick notes, connect them with arrows.
+Claude Code, Codex and other agents can draft on it with `public/zia-board.py` (run it with `help`), or use the "Draft with AI" button on the board.
+
 ## Host on Cloudflare Pages (free)
 
 The `functions/` folder is the online backend; `public/` is the app.

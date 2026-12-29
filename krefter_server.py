@@ -232,6 +232,42 @@ def write_store(data, u=""):
         os.replace(tmp, store_path(u))
 
 
+# The whiteboard (/board): one entry per stroke, note, picture or piece of writing; same behaviour as functions/api/board.js.
+BOARD = os.path.join(HERE, "krefter_store.board.json")
+BOARD_ID = re.compile(r"^[a-z0-9]{6,40}$")
+
+
+def read_board():
+    if not os.path.exists(BOARD):
+        return {"seq": 0, "objs": {}}
+    with open(BOARD, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def board_since(since):
+    with store_lock:
+        b = read_board()
+    rows = sorted(((o["seq"], i, o["v"]) for i, o in b["objs"].items() if o["seq"] > since and (o["v"] is not None or since > 0)), key=lambda r: r[0])
+    page = rows[:1500]
+    return {"seq": page[-1][0] if page else since, "more": len(page) == 1500, "objs": [{"id": i, "v": v} for _, i, v in page]}
+
+
+def board_apply(ops):
+    if not isinstance(ops, list) or not 0 < len(ops) <= 400:
+        raise ValueError("bad ops")
+    for o in ops:
+        if not isinstance(o, dict) or not BOARD_ID.match(str(o.get("id"))) or not (o.get("v") is None or isinstance(o["v"], dict)):
+            raise ValueError("bad op")
+    with store_lock:
+        b = read_board()
+        for o in ops:
+            b["seq"] += 1
+            b["objs"][o["id"]] = {"v": o.get("v"), "seq": b["seq"]}
+        with open(BOARD + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(b, f, ensure_ascii=False)
+        os.replace(BOARD + ".tmp", BOARD)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
@@ -259,13 +295,22 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
-        if path in ("/", "/index.html", "/krefter.html") or path.strip("/").lower() in PROFILES:
-            with open(os.path.join(HERE, "public", "index.html"), "rb") as f:
+        board = path.rstrip("/") == "/board"
+        if board or path in ("/", "/index.html", "/krefter.html") or path.strip("/").lower() in PROFILES:
+            with open(os.path.join(HERE, "public", "board.html" if board else "index.html"), "rb") as f:
                 raw = f.read()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(raw)
+        elif path == "/zia-board.py":  # the helper coding agents use to draft on the whiteboard
+            with open(os.path.join(HERE, "public", "zia-board.py"), "rb") as f:
+                raw = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
         elif path.startswith("/uploads/"):
@@ -288,6 +333,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(401, {"error": "locked"})
             query = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
             self.send_json(200, link_info((query.get("url") or [""])[0]))
+        elif path == "/api/board":
+            if not self.authed():
+                return self.send_json(401, {"error": "locked"})
+            query = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+            since = (query.get("since") or ["0"])[0]
+            self.send_json(200, board_since(int(since) if since.isdigit() else 0))
         elif path == "/api/health":
             self.send_json(200, {"ai": bool(KEY), "model": MODEL, "locked": bool(PASSCODE)})
         elif path == "/api/items":
@@ -345,6 +396,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == "/api/upload":
             return self.upload()
+        if self.path == "/api/board":
+            if not self.authed():
+                return self.send_json(401, {"error": "locked"})
+            try:
+                board_apply(self.read_json().get("ops"))
+                return self.send_json(200, {"ok": True})
+            except Exception as e:
+                return self.send_json(400, {"error": type(e).__name__})
         u = profile_of(self.path)
         if self.path.split("?", 1)[0] != "/api/chat" or u is None:
             return self.send_json(404, {"error": "not found"})

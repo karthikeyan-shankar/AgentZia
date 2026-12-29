@@ -1,0 +1,1001 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Zia · Whiteboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23dfe2e6'/%3E%3Crect x='7' y='7' width='50' height='42' rx='4' fill='white'/%3E%3Cpath d='M17 34c6-14 10-14 12-4s6 6 9-4 7-4 9 2' fill='none' stroke='%231d4fd8' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #1d2126; --ink2: #555c66; --ink3: #7b828c; --line: #d5d9de;
+    --pick: #1d4fd8; --bad: #c4231b; --safe: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+  body { font: 500 13px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #fff;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+  :focus-visible { outline: 2px solid var(--pick); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+  .stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; background: #fff; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #over { pointer-events: none; }
+  #edit { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: none; margin: 0; padding: 0; border: 0; outline: none; resize: none; overflow: hidden; background: transparent;
+    font-family: Kalam, "Segoe Print", cursive; white-space: pre-wrap; overflow-wrap: break-word; -webkit-user-select: text; user-select: text; }
+  .hint { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(420px, 84%); text-align: center; pointer-events: none; color: #8d949d; font: 400 22px/1.4 Kalam, cursive; }
+
+  /* corners */
+  .corner { position: fixed; top: 16px; z-index: 4; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(255,255,255,.92); box-shadow: 0 0 0 1px var(--line); }
+  .corner.l { left: 16px; } .corner.r { right: 16px; }
+  .corner a, .corner button { height: 34px; min-width: 34px; padding: 0 8px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--ink2); text-decoration: none; white-space: nowrap; }
+  .corner a { font-weight: 600; color: var(--ink); }
+  .corner button:disabled { opacity: .32; cursor: default; }
+  .save { display: flex; align-items: center; gap: 6px; padding: 0 10px 0 6px; color: var(--ink2); white-space: nowrap; }
+  .save::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #1f9d50; }
+  .save.busy::before { background: #d99a1c; } .save.off { color: var(--bad); } .save.off::before { background: var(--bad); }
+  #zoomPct { min-width: 50px; font-variant-numeric: tabular-nums; }
+  .menu { position: fixed; top: 62px; right: 16px; z-index: 6; width: 264px; padding: 5px; border-radius: 11px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgba(29,33,38,.16); }
+  .menu button { display: block; width: 100%; text-align: left; padding: 9px 10px; border-radius: 7px; font-weight: 600; }
+  .menu button small { display: block; font-weight: 500; font-size: 12px; color: var(--ink2); }
+  .menu button.bad { color: var(--bad); }
+
+  /* tools */
+  .tools { position: fixed; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(14px + var(--safe)); display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgba(29,33,38,.08); }
+  .tools hr { width: 1px; height: 34px; margin: 0 6px; border: 0; background: var(--line); }
+  .key { width: 62px; height: 50px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--ink2); font-size: 11.5px; line-height: 1; }
+  .key[aria-pressed="true"] { color: #fff; background: var(--ink); }
+  .key b { font: 700 20px/18px Kalam, cursive; height: 18px; }
+  .pads { display: flex; gap: 2px; }
+  .pad { width: 40px; height: 50px; display: grid; place-items: center; border-radius: 10px; touch-action: none; cursor: grab; }
+  .pad i { width: 32px; height: 32px; background: var(--c); border-radius: 2px; box-shadow: 0 0 0 .5px rgba(29,33,38,.2), 0 2px 3px rgba(29,33,38,.18); }
+  .tip { position: fixed; z-index: 4; left: 50%; transform: translateX(-50%); bottom: calc(82px + var(--safe)); display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+  .tip button { width: 36px; height: 32px; border-radius: 7px; display: grid; place-items: center; }
+  .tip button i { border-radius: 50%; background: var(--c, var(--ink)); }
+  .tip button[aria-checked="true"] { background: #e6e9ed; }
+
+  /* buttons that appear over whatever is selected */
+  .sel { position: absolute; z-index: 2; display: none; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(29,33,38,.14); }
+  .sel button { min-width: 34px; height: 34px; border-radius: 7px; display: grid; place-items: center; color: var(--ink2); }
+  .sel button.sw::before { content: ""; width: 20px; height: 20px; border-radius: 4px; background: var(--c); box-shadow: inset 0 0 0 1px rgba(29,33,38,.18); }
+  .sel button.sw.ink::before { border-radius: 50%; }
+  .sel button.sw.on::before { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .sel button.del { color: var(--bad); }
+  .toast { position: fixed; z-index: 8; left: 50%; top: 68px; transform: translateX(-50%); max-width: 88vw; display: flex; gap: 12px; padding: 9px 14px; border-radius: 10px; background: var(--ink); color: #fff; }
+  .toast button { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+  @media (hover: hover) {
+    .corner a:hover, .corner button:not(:disabled):hover, .menu button:hover, .sel button:hover { background: #eef0f3; }
+    .key[aria-pressed="false"]:hover, .key:not([aria-pressed]):hover, .pad:hover { color: var(--ink); background: #eef0f3; }
+  }
+  @media (max-width: 720px) {
+    .corner { top: calc(8px + env(safe-area-inset-top, 0px)); } .corner.l { left: 8px; } .corner.r { right: 8px; }
+    .menu { top: calc(54px + env(safe-area-inset-top, 0px)); right: 8px; }
+    .corner a span, #zoomIn, #zoomOut, .save span { display: none; } .save { padding: 0 6px 0 2px; }
+    .corner button { padding: 0 6px; }
+    .tools { gap: 0; padding: 4px; } .tools hr { display: none; }
+    .key { width: 47px; font-size: 10.5px; }
+    #ai span { display: none; }
+    .pad ~ .pad { display: none; } /* phones: one pad; change a note's colour after sticking it */
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="stage" id="stage">
+  <canvas id="base" aria-label="Whiteboard"></canvas>
+  <canvas id="over" aria-hidden="true"></canvas>
+  <p class="hint" id="hint">Loading the board…</p>
+  <textarea id="edit" aria-label="Write here" spellcheck="false" autocomplete="off"></textarea>
+  <div class="sel" id="sel" role="toolbar" aria-label="Selected item"></div>
+</main>
+
+<nav class="corner l">
+  <a href="/" title="Back to Zia" aria-label="Back to Zia"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span>Zia</span></a>
+  <div class="save busy" id="save" role="status"><span>Loading</span></div>
+</nav>
+<div class="corner r" role="toolbar" aria-label="Board">
+  <button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button id="redo" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><svg class="i" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+  <button id="zoomOut" title="Zoom out" aria-label="Zoom out"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="zoomPct" title="See the whole board (0)" aria-label="See the whole board">100%</button>
+  <button id="zoomIn" title="Zoom in" aria-label="Zoom in"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="ai" title="Copy a message for Claude Code or Codex, so it can draft on this board"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/></svg><span>Draft with AI</span></button>
+  <button id="snap" title="Save the board as a picture" aria-label="Save the board as a picture"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
+  <button id="wipe" title="Wipe the board" aria-label="Wipe the board" aria-haspopup="true" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+</div>
+<div class="menu" id="wipeMenu" hidden>
+  <button id="wipeInk">Wipe off the marker<small>Sticky notes and pictures stay up</small></button>
+  <button id="wipeAll" class="bad">Clear everything<small>Notes and pictures come down too</small></button>
+</div>
+
+<div class="tip" id="tip" role="radiogroup" aria-label="Thickness"></div>
+<div class="tools" id="tools" role="toolbar" aria-label="Tools">
+  <button class="key" data-tool="hand" title="Move things, or the board (V)" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.8L10 19z"/></svg>Move</button>
+  <button class="key" data-tool="write" title="Click anywhere and type in marker (T)" aria-pressed="false"><b>Aa</b>Write</button>
+  <button class="key" data-tool="wire" title="Connect: click one thing, then the next (C)" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="18" r="2.5"/><path d="M7 16C9 9 13 7 19 6M15 3l4.500 3-3 4.500"/></svg>Connect</button>
+  <hr><div class="pads" id="pads"></div><hr>
+  <button class="key" data-tool="ink" title="Draw by hand (D)" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l1.200-4.600L16.400 4.200a2 2 0 0 1 2.800 0l.6.6a2 2 0 0 1 0 2.800L8.600 18.800z"/></svg>Draw</button>
+  <button class="key" data-tool="dust" title="Rub out marker (E)" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M8 19l-4-4a2 2 0 0 1 0-3l8-8a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-7 7zM8 8l8 8M8 19h12"/></svg>Erase</button>
+  <button class="key" id="pic" title="Put up a picture (or paste one with Ctrl+V)"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.500" cy="10" r="1.500"/><path d="M4 17l5-4 3 2.500 4-4.500 4.500 5"/></svg>Picture</button>
+  <input type="file" id="file" accept="image/*" multiple hidden>
+</div>
+
+<script>
+"use strict";
+/* ================= basics ================= */
+const $ = s => document.querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9).padEnd(7, "0");
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const local = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const INK = { black: "#1d2126", blue: "#1d4fd8", red: "#d7261e", green: "#12803c" };
+const PAPER = { yellow: "#ffe873", pink: "#ffabc8", blue: "#a5dbf8", green: "#c5ea85", orange: "#ffc582" };
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const inkHex = c => INK[c] || INK.black, paperHex = c => PAPER[c] || PAPER.yellow;
+const FONT = 'Kalam, "Segoe Print", cursive', LH = 1.3, PAD = 15;
+const TIP_INK = [2.5, 4.5, 9], TIP_TEXT = [22, 34, 56], TIP_DUST = [13, 26, 46]; // on-screen px
+
+/* ================= what is on the board ================= */
+// objs: id -> object. Objects are never changed in place, only replaced (so undo and the caches below stay simple).
+//   ink  {t, c, w, p:[x,y,x,y…], z, on}     one marker stroke; `on` = the note or picture it was drawn on, so it travels with it
+//   text {t, c, f, x, y, s, z, on, w}       words typed in marker; w = wrap at this width (optional)
+//   link {t, c, a, b, z}                    an arrow from thing a to thing b; it follows them around
+//   note {t, c, x, y, w, h, r, s, z}        sticky note
+//   pic  {t, src, x, y, w, h, z}
+const objs = new Map();
+const live = new Map(); // changes still under the pointer or being typed; drawn instead of objs, not saved yet
+const num = v => typeof v === "number" && isFinite(v);
+function valid(o) { // the board is open to anyone with the link, so one broken entry must not break the page
+  if (!o || !num(o.z)) return false;
+  if (o.t === "ink") return num(o.w) && Array.isArray(o.p) && o.p.length >= 2 && o.p.length % 2 === 0 && o.p.every(num);
+  if (o.t === "link") return typeof o.a === "string" && typeof o.b === "string" && o.a !== o.b;
+  if (!num(o.x) || !num(o.y)) return false;
+  if (o.t === "text") return num(o.f) && o.f > 0 && (o.w === undefined || (num(o.w) && o.w > 0)) && typeof o.s === "string";
+  if (!(o.w > 0 && o.h > 0 && num(o.w) && num(o.h))) return false;
+  if (o.t === "note") return typeof o.s === "string" && num(o.r);
+  return o.t === "pic" && /^\/uploads\/[0-9a-f]{24}\.(jpg|png|webp)$/.test(o.src);
+}
+const get = id => live.has(id) ? live.get(id) : objs.get(id);
+let lastZ = 0;
+const topZ = () => (lastZ = Math.max(lastZ + 1, Date.now()));
+let order = null; // [id, object] from bottom to top
+function scene() {
+  if (order) return order;
+  order = [];
+  for (const [id, o] of objs) if (!live.has(id)) order.push([id, o]);
+  for (const [id, o] of live) if (o) order.push([id, o]);
+  const under = o => { if (o.t !== "link") return 1; const w = wireOf(o); return w && w.over ? 2 : 0; }; // arrows run underneath
+  return order.sort((a, b) => under(a[1]) - under(b[1]) || a[1].z - b[1].z || (a[0] < b[0] ? -1 : 1));
+}
+
+/* ================= undo + changes ================= */
+let past = [], future = [];
+function put(changes) {
+  for (const [id, v] of changes) { v ? objs.set(id, v) : objs.delete(id); pending.set(id, v); }
+  sel.forEach(id => { if (!objs.has(id)) sel.delete(id); });
+  savePending(); queueFlush(0); changed(); showSel();
+}
+function commit(changes) {
+  changes = new Map(changes);
+  if (!changes.size) return;
+  past.push({ before: new Map([...changes.keys()].map(id => [id, objs.get(id) || null])), after: changes });
+  if (past.length > 200) past.shift();
+  future = [];
+  put(changes);
+}
+function step(from, to, side) {
+  endEdit();
+  if (G || !from.length) return;
+  const e = from.pop(); to.push(e); put(e[side]);
+}
+const undo = () => step(past, future, "before"), redo = () => step(future, past, "after");
+function changed() {
+  order = null; redraw();
+  $("#undo").disabled = !past.length; $("#redo").disabled = !future.length;
+  $("#hint").hidden = !(!loaded || (!objs.size && !live.size && !G));
+}
+
+/* ================= saving + the other person's changes ================= */
+const pending = new Map(local.get("zia_board_unsent", []).filter(e => Array.isArray(e) && (e[1] === null || valid(e[1]))));
+let sending = null, since = 0, loaded = false, pulling = false, batch = 300, retry = 0, flushTimer = 0, offline = false, locked = false;
+const savePending = () => local.set("zia_board_unsent", [...(sending || []), ...pending]);
+function api(opts = {}, q = "") {
+  const key = local.get("krefter_key", "");
+  opts.headers = Object.assign({ "Content-Type": "application/json" }, key ? { "X-Zia-Key": key } : {});
+  return fetch("/api/board" + q, opts);
+}
+function showSave() {
+  const s = $("#save"), busy = pending.size || sending;
+  const text = locked ? "Locked. Unlock Zia first" : offline ? (busy ? "Offline, not saved yet" : "Offline") : !loaded ? "Loading" : busy ? "Saving" : "Saved";
+  s.className = "save" + (offline || locked ? " off" : busy || !loaded ? " busy" : "");
+  s.title = text; s.firstElementChild.textContent = text;
+}
+function queueFlush(ms) { clearTimeout(flushTimer); flushTimer = setTimeout(flush, ms); showSave(); }
+async function flush() {
+  if (sending || !pending.size) return;
+  sending = new Map();
+  let size = 0;
+  for (const [id, v] of pending) {
+    const n = v ? JSON.stringify(v).length + 60 : 60;
+    if (sending.size && (sending.size >= batch || size + n > 700000)) break;
+    size += n; sending.set(id, v);
+  }
+  sending.forEach((v, id) => pending.delete(id));
+  let status = 0;
+  try { status = (await api({ method: "POST", body: JSON.stringify({ ops: [...sending].map(([id, v]) => ({ id, v })) }) })).status; } catch (e) {}
+  const sent = sending; sending = null;
+  if (status === 200) { offline = locked = false; retry = 0; batch = 300; }
+  else {
+    const refused = status === 400 || status === 413;
+    if (refused && sent.size === 1) toast("One thing was too big to save.");
+    else {
+      if (refused) batch = Math.ceil(sent.size / 2); // find the one the server won't take
+      const newer = new Map(pending); pending.clear(); // keep the order, let newer edits win
+      sent.forEach((v, id) => pending.set(id, v)); newer.forEach((v, id) => pending.set(id, v));
+    }
+    if (!refused) { locked = status === 401; offline = !locked; retry = Math.min(retry + 1, 5); }
+  }
+  savePending();
+  if (pending.size) queueFlush(retry ? 1000 * 2 ** retry : 0); else showSave();
+}
+async function pull() {
+  if (pulling || sending || G || document.hidden) return;
+  pulling = true;
+  try {
+    for (let more = true; more;) {
+      const r = await api({}, "?since=" + since);
+      if (r.status === 401) { locked = true; break; }
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json(), fresh = [];
+      for (const { id, v } of d.objs) {
+        if (pending.has(id) || (sending && sending.has(id)) || live.has(id)) continue; // ours is newer
+        if (v === null) { objs.delete(id); sel.delete(id); } else if (valid(v)) { if (!objs.has(id)) fresh.push(id); objs.set(id, v); lastZ = Math.max(lastZ, v.z); }
+      }
+      since = d.seq; more = d.more; offline = locked = false;
+      if (d.objs.length) { changed(); showSel(); }
+      if (loaded && fresh.length) {
+        fresh.sort((a, b) => objs.get(a).z - objs.get(b).z); arrive(fresh);
+        const b = boundsOf(fresh.map(id => objs.get(id))), p = world(0, 0), q = world(W, H);
+        if (b && (b.x0 < p.x || b.y0 < p.y || b.x1 > q.x || b.y1 > q.y)) toast("New on the board", () => { arrive(fresh.filter(id => objs.has(id))); fit(b); }, "Show me");
+      }
+    }
+    if (!loaded && !locked) {
+      loaded = true;
+      $("#hint").textContent = "Click anywhere and type. It comes out in marker.";
+      if (!savedCam) fit(); changed();
+    }
+  } catch (e) { offline = true; if (!loaded) $("#hint").textContent = "Can't reach the board right now. Trying again."; }
+  pulling = false; showSave();
+}
+setInterval(pull, 3000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });
+addEventListener("online", () => { retry = 0; flush(); pull(); });
+addEventListener("pagehide", () => { // last strokes before the tab closes; anything too big for this is kept and sent next time
+  endEdit(); local.set("zia_board_cam", cam);
+  const body = JSON.stringify({ ops: [...pending].slice(0, 300).map(([id, v]) => ({ id, v })) });
+  if (pending.size && body.length < 60000) api({ method: "POST", body, keepalive: true }).catch(() => {});
+});
+
+/* ================= view ================= */
+const stage = $("#stage"), base = $("#base"), over = $("#over"), cx = base.getContext("2d"), ox = over.getContext("2d");
+const savedCam = (c => c && num(c.x) && num(c.y) && c.k > 0 ? c : null)(local.get("zia_board_cam", null));
+let cam = savedCam || { x: 0, y: 0, k: 1 }, W = 0, H = 0, dpr = 1, rect = { left: 0, top: 0 }, raf = 0;
+const coarse = matchMedia("(pointer: coarse)").matches;
+const world = (sx, sy) => ({ x: (sx - cam.x) / cam.k, y: (sy - cam.y) / cam.k });
+const redraw = () => { if (!raf) raf = requestAnimationFrame(draw); };
+function resize() {
+  rect = stage.getBoundingClientRect();
+  if (!W && !savedCam) { cam.x = rect.width / 2; cam.y = rect.height / 2; }
+  W = rect.width; H = rect.height; dpr = Math.min(3, devicePixelRatio || 1);
+  for (const c of [base, over]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  draw();
+}
+function zoomAt(sx, sy, f) {
+  const k = clamp(cam.k * f, .05, 8), p = world(sx, sy);
+  cam = { k, x: sx - p.x * k, y: sy - p.y * k }; redraw();
+}
+function fit(only) {
+  const b = only && only.x0 !== undefined ? only : boundsOf(scene().map(e => e[1]));
+  if (!b) { cam = { x: W / 2, y: H / 2, k: 1 }; return redraw(); }
+  const t = 70, bottom = 136, k = clamp(Math.min((W - 60) / (b.x1 - b.x0), (H - t - bottom) / (b.y1 - b.y0)), .05, 1.2);
+  cam = { k, x: W / 2 - (b.x0 + b.x1) / 2 * k, y: t + (H - t - bottom) / 2 - (b.y0 + b.y1) / 2 * k }; redraw();
+}
+
+/* ================= measuring ================= */
+const mx = document.createElement("canvas").getContext("2d");
+let boxes = new WeakMap(), paths = new WeakMap(), layouts = new WeakMap();
+function wrap(s, max) { // same line breaks as the text box you type in
+  const out = []; let broke = false;
+  for (const para of s.split("\n")) {
+    let line = "";
+    for (const tok of para.match(/\s+|\S+/g) || []) {
+      if (/^\s/.test(tok) || mx.measureText(line + tok).width <= max) { line += tok; continue; }
+      if (line) out.push(line);
+      line = tok;
+      while (mx.measureText(line).width > max && line.length > 1) { // a word wider than the note
+        let n = line.length - 1; while (n > 1 && mx.measureText(line.slice(0, n)).width > max) n--;
+        out.push(line.slice(0, n)); line = line.slice(n); broke = true;
+      }
+    }
+    out.push(line);
+  }
+  return { lines: out, broke };
+}
+function layout(o) { // notes shrink their writing to fit, then grow taller; marker text is as big as its words
+  let L = layouts.get(o);
+  if (L) return L;
+  if (o.t === "note") {
+    const max = o.w - PAD * 2, big = Math.max(18, Math.min(o.w, o.h) * .17);
+    for (let f = big; ; f = Math.max(16, f * .9)) {
+      mx.font = `400 ${f}px ${FONT}`;
+      const { lines, broke } = wrap(o.s, max), need = lines.length * f * LH + PAD * 2;
+      if (f <= 16 || (!broke && need <= o.h)) { L = { f, lines, w: o.w, h: Math.max(o.h, need) }; break; }
+    }
+  } else {
+    mx.font = `700 ${o.f}px ${FONT}`;
+    const lines = o.w ? wrap(o.s, o.w).lines : o.s.split("\n");
+    L = { f: o.f, lines, w: Math.max(o.f * .4, ...lines.map(l => mx.measureText(l).width)), h: lines.length * o.f * LH };
+  }
+  layouts.set(o, L); return L;
+}
+const NOWHERE = { x0: NaN, y0: NaN, x1: NaN, y1: NaN };
+const carried = id => G && G.kind === "move" && G.on && G.ids.has(id) ? G : null;
+function endBox(id) { const o = get(id); if (!o || o.t === "link" || o.t === "ink") return null; const b = box(o), m = carried(id); return m ? { x0: b.x0 + m.dx, y0: b.y0 + m.dy, x1: b.x1 + m.dx, y1: b.y1 + m.dy } : b; }
+function curve(a, b) { // from the edge of box a to the edge of box b, bowed a little like a hand would draw it
+  const c = q => ({ x: (q.x0 + q.x1) / 2, y: (q.y0 + q.y1) / 2 }), A = c(a), B = c(b), dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy);
+  if (d < 1) return null;
+  const edge = (q, vx, vy, m) => Math.min(vx ? ((q.x1 - q.x0) / 2 + m) / Math.abs(vx) : 1e9, vy ? ((q.y1 - q.y0) / 2 + m) / Math.abs(vy) : 1e9);
+  let t0 = edge(a, dx, dy, 9), t1 = 1 - edge(b, dx, dy, 9), over = false;
+  if (t1 - t0 < 24 / d) { t0 = edge(a, dx, dy, 1); t1 = 1 - edge(b, dx, dy, 1); }
+  if (t1 - t0 < 14 / d) { over = true; t0 = .3; t1 = .7; } // touching or overlapping: draw it across them, on top
+  const p = { x: A.x + dx * t0, y: A.y + dy * t0 }, q = { x: A.x + dx * t1, y: A.y + dy * t1 }, l = Math.hypot(q.x - p.x, q.y - p.y), bow = Math.min(26, l * .1) * (dx < 0 ? -1 : 1);
+  return { p, q, l, over, m: { x: (p.x + q.x) / 2 + dy / d * bow, y: (p.y + q.y) / 2 - dx / d * bow } };
+}
+function wireOf(o) { const a = endBox(o.a), b = endBox(o.b); return a && b ? curve(a, b) : null; }
+function strokeWire(c, w, hex) {
+  const an = Math.atan2(w.q.y - w.m.y, w.q.x - w.m.x), h = Math.min(17, w.l * .4);
+  c.strokeStyle = hex; c.lineWidth = 3.4; c.lineCap = c.lineJoin = "round"; c.globalAlpha = .93; c.beginPath();
+  c.moveTo(w.p.x, w.p.y); c.quadraticCurveTo(w.m.x, w.m.y, w.q.x, w.q.y);
+  c.moveTo(w.q.x - Math.cos(an - .5) * h, w.q.y - Math.sin(an - .5) * h); c.lineTo(w.q.x, w.q.y); c.lineTo(w.q.x - Math.cos(an + .46) * h, w.q.y - Math.sin(an + .46) * h); c.stroke();
+}
+function box(o) {
+  if (o.t === "link") { const w = wireOf(o); return w ? { x0: Math.min(w.p.x, w.m.x, w.q.x), y0: Math.min(w.p.y, w.m.y, w.q.y), x1: Math.max(w.p.x, w.m.x, w.q.x), y1: Math.max(w.p.y, w.m.y, w.q.y) } : NOWHERE; }
+  let b = boxes.get(o);
+  if (b) return b;
+  if (o.t === "ink") {
+    b = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+    for (let i = 0; i < o.p.length; i += 2) { b.x0 = Math.min(b.x0, o.p[i]); b.x1 = Math.max(b.x1, o.p[i]); b.y0 = Math.min(b.y0, o.p[i + 1]); b.y1 = Math.max(b.y1, o.p[i + 1]); }
+    const r = o.w / 2; b = { x0: b.x0 - r, y0: b.y0 - r, x1: b.x1 + r, y1: b.y1 + r };
+  } else { const s = o.t === "pic" ? o : layout(o); b = { x0: o.x, y0: o.y, x1: o.x + s.w, y1: o.y + s.h }; }
+  boxes.set(o, b); return b;
+}
+function boundsOf(list) {
+  list = list.map(box).filter(b => b.x0 === b.x0); // arrows with a missing end have no place
+  if (!list.length) return null;
+  return list.reduce((a, b) => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) }));
+}
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? clamp(((px - ax) * dx + (py - ay) * dy) / l, 0, 1) : 0;
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+function hits(o, x, y, slack) {
+  const b = box(o);
+  if (!(x >= b.x0 - slack && x <= b.x1 + slack && y >= b.y0 - slack && y <= b.y1 + slack)) return false;
+  if (o.t === "link") {
+    const w = wireOf(o); let px = w.p.x, py = w.p.y;
+    for (let i = 1; i <= 12; i++) { const t = i / 12, u = 1 - t, nx = u * u * w.p.x + 2 * u * t * w.m.x + t * t * w.q.x, ny = u * u * w.p.y + 2 * u * t * w.m.y + t * t * w.q.y; if (segDist(x, y, px, py, nx, ny) <= slack + 2) return true; px = nx; py = ny; }
+    return false;
+  }
+  if (o.t !== "ink") return true;
+  const p = o.p, r = o.w / 2 + slack;
+  if (p.length === 2) return true;
+  for (let i = 0; i + 3 < p.length; i += 2) if (segDist(x, y, p[i], p[i + 1], p[i + 2], p[i + 3]) <= r) return true;
+  return false;
+}
+function hitAt(p, slack = (coarse ? 12 : 7) / cam.k, only = () => true) {
+  const list = scene();
+  for (let i = list.length - 1; i >= 0; i--) if (only(list[i][1]) && hits(list[i][1], p.x, p.y, list[i][1].t === "ink" || list[i][1].t === "link" ? slack : 0)) return list[i][0];
+  return null;
+}
+const canLink = o => o.t === "note" || o.t === "text" || o.t === "pic";
+function hostFor(o) { // the note or picture this writing sits on; something drawn around a note does not count
+  const b = box(o), mxx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, list = scene();
+  for (let i = list.length - 1; i >= 0; i--) {
+    const [id, n] = list[i];
+    if ((n.t !== "note" && n.t !== "pic") || n.z > o.z) continue;
+    const q = box(n);
+    if (mxx > q.x0 && mxx < q.x1 && my > q.y0 && my < q.y1 && b.x1 - b.x0 < (q.x1 - q.x0) * 1.1 && b.y1 - b.y0 < (q.y1 - q.y0) * 1.1) return id;
+  }
+  return undefined;
+}
+
+/* ================= drawing ================= */
+function pathOf(p) {
+  const P = new Path2D(); P.moveTo(p[0], p[1]);
+  if (p.length === 2) { P.lineTo(p[0] + .01, p[1]); return P; }
+  for (let i = 2; i + 3 < p.length; i += 2) P.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2);
+  P.lineTo(p[p.length - 2], p[p.length - 1]);
+  return P;
+}
+function inkStyle(c, o) { c.strokeStyle = inkHex(o.c); c.lineWidth = o.w; c.lineCap = c.lineJoin = "round"; c.globalAlpha = .93; }
+const pics = new Map();
+function picture(src) {
+  let im = pics.get(src);
+  if (!im) { im = new Image(); im.onload = redraw; im.src = src; pics.set(src, im); }
+  return im;
+}
+// Things that arrive while you watch (from Claude Code, Codex or your co-founder) are written in, one after another.
+const born = new Map(), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function arrive(ids) {
+  if (calm || document.hidden) return;
+  const gap = Math.min(260, 4000 / ids.length), t = performance.now();
+  ids.forEach((id, i) => born.set(id, t + i * gap));
+}
+function shown(id, len) { // how many letters are on the board so far; -1 = not started
+  const t0 = born.get(id); if (t0 === undefined) return 1e9;
+  const t = performance.now() - t0, n = Math.floor(t / Math.min(24, 1200 / Math.max(1, len)));
+  if (t >= 0 && n >= len) born.delete(id); else redraw();
+  return t < 0 ? -1 : n;
+}
+function drawLines(c, L, x, y, weight, left = 1e9) {
+  c.font = `${weight} ${L.f}px ${FONT}`; c.textBaseline = "alphabetic";
+  const m = c.measureText("x"), a = m.fontBoundingBoxAscent || L.f, d = m.fontBoundingBoxDescent || L.f * .3, lh = L.f * LH;
+  L.lines.forEach((l, i) => { if (left <= 0) return; c.fillText(left < l.length ? l.slice(0, left) : l, x, y + i * lh + (lh - a - d) / 2 + a); left -= l.length; }); // where CSS would put the baseline
+}
+function paint(c, id, o, scale) { // scale: device pixels per board unit (shadows ignore the canvas transform)
+  const n = c === cx ? shown(id, (o.s || "").length + 1) : 1e9;
+  if (n < 0) return;
+  c.save();
+  if (o.t === "link") { const w = wireOf(o); if (w) strokeWire(c, w, inkHex(o.c)); }
+  else if (o.t === "ink") {
+    let P = paths.get(o); if (!P) paths.set(o, P = pathOf(o.p));
+    inkStyle(c, o); c.stroke(P);
+  } else if (o.t === "text") {
+    if (!(editing && editing.id === id)) { c.fillStyle = inkHex(o.c); c.globalAlpha = .93; drawLines(c, layout(o), o.x, o.y, 700, n); }
+  } else if (o.t === "note") {
+    const L = layout(o), w = o.w, h = L.h;
+    c.translate(o.x + w / 2, o.y + h / 2); c.rotate(o.r * Math.PI / 180); c.translate(-w / 2, -h / 2);
+    c.shadowColor = "rgba(29,33,38,.30)"; c.shadowBlur = 11 * scale; c.shadowOffsetY = 5 * scale; c.shadowOffsetX = 1 * scale;
+    c.fillStyle = paperHex(o.c); c.beginPath(); // the bottom edge lifts off the board a little
+    c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h - 3); c.quadraticCurveTo(w * .5, h + 2, 0, h - 1); c.closePath(); c.fill();
+    c.shadowColor = "transparent";
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "rgba(80,60,0,.10)"); g.addColorStop(Math.min(.5, 34 / h), "rgba(80,60,0,0)"); g.addColorStop(1, "rgba(255,255,255,.16)");
+    c.fillStyle = g; c.fill();
+    if (!(editing && editing.id === id)) { c.fillStyle = "#22262b"; drawLines(c, L, PAD, PAD, 400, n); }
+  } else {
+    const im = picture(o.src), m = 6;
+    c.shadowColor = "rgba(29,33,38,.26)"; c.shadowBlur = 9 * scale; c.shadowOffsetY = 3 * scale;
+    c.fillStyle = "#fff"; c.fillRect(o.x, o.y, o.w, o.h); c.shadowColor = "transparent";
+    if (im.complete && im.naturalWidth) c.drawImage(im, o.x + m, o.y + m, o.w - m * 2, o.h - m * 2);
+    else { c.fillStyle = "#eceff2"; c.fillRect(o.x + m, o.y + m, o.w - m * 2, o.h - m * 2); }
+  }
+  c.restore();
+}
+function draw() {
+  cancelAnimationFrame(raf); raf = 0;
+  const s = cam.k * dpr, a = world(0, 0), b = world(W, H), mv = G && G.kind === "move" && G.on ? G : null;
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, base.width, base.height);
+  cx.setTransform(s, 0, 0, s, cam.x * dpr, cam.y * dpr);
+  const lifted = [];
+  const one = ([id, o]) => {
+    const held = mv && o.t !== "link" && mv.ids.has(id), q = box(o), dx = held ? mv.dx : 0, dy = held ? mv.dy : 0; // arrows work out their own place
+    if (q.x0 !== q.x0) return;
+    if (q.x1 + dx < a.x - 20 || q.x0 + dx > b.x + 20 || q.y1 + dy < a.y - 20 || q.y0 + dy > b.y + 20) return;
+    cx.save(); cx.translate(dx, dy);
+    paint(cx, id, o, s);
+    if (sel.has(id) && !editing) {
+      const m = 4 / cam.k; cx.strokeStyle = "#1d4fd8"; cx.lineWidth = 1.5 / cam.k;
+      if (o.t === "ink" || o.t === "link") cx.setLineDash([5 / cam.k, 4 / cam.k]);
+      cx.strokeRect(q.x0 - m, q.y0 - m, q.x1 - q.x0 + m * 2, q.y1 - q.y0 + m * 2);
+    }
+    cx.restore();
+  };
+  for (const e of scene()) mv && e[1].t !== "link" && mv.ids.has(e[0]) ? lifted.push(e) : one(e);
+  lifted.forEach(one); // whatever you're holding is on top
+  const h = handle();
+  if (h && !mv) { cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.beginPath(); cx.arc(h.x, h.y, 6, 0, 7); cx.fillStyle = "#fff"; cx.fill(); cx.strokeStyle = "#1d4fd8"; cx.lineWidth = 2; cx.stroke(); }
+  $("#zoomPct").textContent = Math.round(cam.k * 100) + "%";
+  if (editing) placeEditor();
+  placeSel(); drawOver();
+}
+let pointer = null; // last mouse/pen position on the board, in screen px
+function drawOver() { // the stroke being drawn, the duster, the selection box
+  ox.setTransform(1, 0, 0, 1, 0, 0); ox.clearRect(0, 0, over.width, over.height);
+  if (G && G.kind === "ink") {
+    ox.setTransform(cam.k * dpr, 0, 0, cam.k * dpr, cam.x * dpr, cam.y * dpr);
+    inkStyle(ox, G.o); ox.stroke(pathOf(G.o.p)); ox.globalAlpha = 1;
+  }
+  const from = G && G.kind === "wire" ? G.oid : tool === "wire" ? chain : null, fb = from && endBox(from);
+  if (fb) { // connecting: ring the first thing, trail the arrow to the pointer
+    ox.setTransform(cam.k * dpr, 0, 0, cam.k * dpr, cam.x * dpr, cam.y * dpr);
+    const at = G && G.kind === "wire" ? G : pointer, w = at && world(at.x, at.y), over = w && hitAt(w, 0, canLink), t = over && over !== from ? endBox(over) : w && { x0: w.x, y0: w.y, x1: w.x, y1: w.y };
+    ox.strokeStyle = "#1d4fd8"; ox.lineWidth = 2 / cam.k;
+    for (const q of over && over !== from ? [fb, t] : [fb]) ox.strokeRect(q.x0 - 5, q.y0 - 5, q.x1 - q.x0 + 10, q.y1 - q.y0 + 10);
+    const line = t && over !== from && curve(fb, t); if (line) strokeWire(ox, line, inkHex(color)); ox.globalAlpha = 1;
+  }
+  ox.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (G && G.kind === "box") { ox.fillStyle = "rgba(29,79,216,.08)"; ox.strokeStyle = "#1d4fd8"; ox.lineWidth = 1; ox.fillRect(G.sx, G.sy, G.x - G.sx, G.y - G.sy); ox.strokeRect(G.sx, G.sy, G.x - G.sx, G.y - G.sy); }
+  if (tool === "dust" && pointer) { ox.beginPath(); ox.arc(pointer.x, pointer.y, TIP_DUST[tip.dust], 0, 7); ox.fillStyle = "rgba(70,80,93,.12)"; ox.fill(); ox.strokeStyle = "rgba(70,80,93,.7)"; ox.lineWidth = 1.5; ox.stroke(); }
+}
+
+/* ================= tools ================= */
+const tip = Object.assign({ ink: 1, write: 1, dust: 1 }, local.get("zia_board_tip", {}));
+for (const k in tip) if (![0, 1, 2].includes(tip[k])) tip[k] = 1;
+let chain = null; // connecting: the thing the next arrow starts from
+let tool = "write", color = "black", space = false;
+function setTool(t, c) {
+  endEdit();
+  tool = t; if (c) color = c;
+  chain = null;
+  if (t !== "hand" && t !== "write") clearSel();
+  document.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tool === t)));
+  showTip(); setCursor(); redraw();
+}
+function showTip() {
+  const t = $("#tip"); t.hidden = tool === "hand"; t.replaceChildren();
+  if (t.hidden) return;
+  t.style.setProperty("--c", tool === "dust" ? "#7b828c" : inkHex(color));
+  if (tool !== "dust") Object.keys(INK).forEach(c => { 
+    const b = document.createElement("button"), i = document.createElement("i");
+    i.style.cssText = `width:16px;height:16px;background:${INK[c]}`;
+    b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(c === color)); b.setAttribute("aria-label", cap(c)); b.title = cap(c);
+    b.onclick = () => { color = c; showTip(); setCursor(); }; b.append(i); t.append(b);
+  });
+  if (tool !== "wire") ["Fine", "Medium", "Thick"].forEach((name, n) => {
+    const b = document.createElement("button"), i = document.createElement(tool === "write" ? "b" : "i");
+    if (tool === "write") { i.textContent = "A"; i.style.cssText = `font:700 ${[14, 19, 26][n]}px/1 Kalam,cursive;color:var(--c)`; } else { const d = tool === "dust" ? [9, 14, 21][n] : [4, 8, 14][n]; i.style.cssText = `width:${d}px;height:${d}px`; }
+    if (tool === "write") name = ["Small", "Medium", "Large"][n];
+    b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(tip[tool] === n)); b.setAttribute("aria-label", name); b.title = name;
+    b.onclick = () => { tip[tool] = n; local.set("zia_board_tip", tip); showTip(); redraw(); };
+    b.append(i); t.append(b);
+  });
+}
+function setCursor() {
+  stage.style.cursor = G && G.kind === "pan" ? "grabbing" : space ? "grab" : { ink: "crosshair", dust: "none", write: "text", wire: "crosshair", hand: "default" }[tool];
+}
+$("#tools").addEventListener("click", e => { const b = e.target.closest("[data-tool]"); if (b) setTool(b.dataset.tool); });
+
+/* ================= selecting ================= */
+const sel = new Set();
+function clearSel() { if (sel.size) { sel.clear(); showSel(); redraw(); } }
+function withRiders(ids) { // a note takes the writing on it along
+  const all = new Set(ids);
+  for (const [id, o] of objs) if (o.on && all.has(o.on)) all.add(id);
+  return all;
+}
+function handle() { // the resize dot, in screen px
+  if (sel.size !== 1 || editing || (tool !== "hand" && tool !== "write")) return null;
+  const o = get([...sel][0]);
+  if (!o || o.t === "ink" || o.t === "link") return null;
+  const b = box(o); return { x: b.x1 * cam.k + cam.x + 5, y: b.y1 * cam.k + cam.y + 5 };
+}
+const ICON = {
+  edit: '<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  copy: '<svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+  del: '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
+};
+function showSel() {
+  const bar = $("#sel"), list = [...sel].map(id => objs.get(id)).filter(Boolean); bar.replaceChildren();
+  if (!list.length) { bar.style.display = "none"; return; }
+  const add = (cls, label, html, fn) => { const b = document.createElement("button"); b.className = cls; b.title = label; b.setAttribute("aria-label", label); b.innerHTML = html; b.onclick = fn; bar.append(b); return b; };
+  const notes = list.every(o => o.t === "note"), inks = list.every(o => o.t !== "note" && o.t !== "pic");
+  if (notes || inks) Object.entries(notes ? PAPER : INK).forEach(([c, hex]) => {
+    const b = add("sw" + (inks ? " ink" : "") + (list.every(o => o.c === c) ? " on" : ""), cap(c), "", () => commit([...sel].map(id => [id, { ...objs.get(id), c }])));
+    b.style.setProperty("--c", hex);
+  });
+  if (list.length === 1 && "s" in list[0]) add("", "Edit the writing", ICON.edit, () => startEdit([...sel][0]));
+  add("", "Duplicate (Ctrl+D)", ICON.copy, duplicate);
+  add("del", "Take it down (Delete)", ICON.del, removeSel);
+  bar.style.display = "flex"; placeSel();
+}
+function placeSel() {
+  const bar = $("#sel"), b = sel.size ? boundsOf([...sel].map(get).filter(Boolean)) : null;
+  if (!b) { bar.style.display = "none"; return; }
+  bar.style.visibility = editing || (G && G.kind !== "pan" && G.kind !== "pinch") ? "hidden" : "visible";
+  const w = bar.offsetWidth, x = (b.x0 + b.x1) / 2 * cam.k + cam.x, y0 = b.y0 * cam.k + cam.y, y1 = b.y1 * cam.k + cam.y;
+  const y = y0 - 54 > 56 ? y0 - 54 : y1 + 16 < H - 130 ? y1 + 16 : 60;
+  bar.style.left = clamp(x - w / 2, 8, Math.max(8, W - w - 8)) + "px"; bar.style.top = y + "px";
+}
+function removeSel() {
+  const ids = withRiders(sel); sel.clear();
+  for (const [id, o] of objs) if (o.t === "link" && (ids.has(o.a) || ids.has(o.b))) ids.add(id); // its arrows go too
+  commit([...ids].map(id => [id, null]));
+}
+const withLinks = ids => { for (const [id, o] of objs) if (o.t === "link" && ids.has(o.a) && ids.has(o.b)) ids.add(id); return ids; };
+function shift(o, dx, dy) {
+  if (o.t === "link") return { ...o };
+  if (o.t !== "ink") return { ...o, x: o.x + dx, y: o.y + dy };
+  return { ...o, p: o.p.map((v, i) => Math.round((v + (i % 2 ? dy : dx)) * 100) / 100) };
+}
+function addCopies(entries, dx, dy) {
+  const ids = new Map(entries.map(([id]) => [id, uid()])), out = [];
+  entries.slice().sort((a, b) => a[1].z - b[1].z).forEach(([id, o]) => { const n = { ...shift(o, dx, dy), z: topZ() }; if (n.on) n.on = ids.get(n.on); if (n.t === "link") { n.a = ids.get(n.a); n.b = ids.get(n.b); if (!n.a || !n.b) return; } out.push([ids.get(id), n]); });
+  sel.clear(); commit(out); setTool("hand");
+  out.forEach(([id, o]) => { if (!o.on) sel.add(id); }); showSel(); redraw();
+}
+function duplicate() { addCopies([...withLinks(withRiders(sel))].map(id => [id, objs.get(id)]), 26, 26); }
+
+/* ================= writing with the keyboard ================= */
+let editing = null; // {id, before}
+const ed = $("#edit");
+function startEdit(id, fresh) {
+  const o = fresh || objs.get(id);
+  if (!o || !("s" in o)) return;
+  endEdit();
+  editing = { id }; live.set(id, o); order = null;
+  ed.value = o.s; ed.style.display = "block";
+  if (coarse) { // keep it clear of the on-screen keyboard
+    const b = box(o), k = Math.max(cam.k, o.t === "note" ? .8 : Math.min(1, 18 / o.f));
+    cam = { k, x: clamp(W / 2 - (b.x0 + b.x1) / 2 * k, -b.x0 * k + 16, Infinity), y: H * .27 - (b.y0 + b.y1) / 2 * k };
+  }
+  draw(); ed.focus({ preventScroll: true }); ed.setSelectionRange(ed.value.length, ed.value.length);
+  $("#hint").hidden = true;
+}
+function placeEditor() {
+  const o = live.get(editing.id), L = layout(o), note = o.t === "note", st = ed.style;
+  const w = L.w + (note ? 0 : L.f), h = L.h;
+  st.width = w + "px"; st.height = h + "px"; st.padding = note ? PAD + "px" : "0"; st.whiteSpace = note ? "pre-wrap" : "pre";
+  st.fontSize = L.f + "px"; st.lineHeight = L.f * LH + "px"; st.fontWeight = note ? 400 : 700; st.color = note ? "#22262b" : inkHex(o.c); st.caretColor = st.color;
+  st.transform = `translate(${o.x * cam.k + cam.x}px, ${o.y * cam.k + cam.y}px) scale(${cam.k})` + (note ? ` translate(${w / 2}px, ${h / 2}px) rotate(${o.r}deg) translate(${-w / 2}px, ${-h / 2}px)` : "");
+}
+ed.addEventListener("input", () => { if (!editing) return; live.set(editing.id, { ...live.get(editing.id), s: ed.value.slice(0, 5000) }); order = null; draw(); });
+function endEdit() {
+  if (!editing) return;
+  const id = editing.id, o = live.get(id), was = objs.get(id);
+  editing = null; live.delete(id); order = null; ed.style.display = "none"; ed.blur();
+  if (o.t === "text" && !o.s.trim()) { if (was) { sel.delete(id); commit([[id, null]]); } else changed(); return; }
+  if (!was || was.s !== o.s) { const n = { ...o, s: o.s.replace(/\s+$/, "") }; if (n.t === "text" && !was) n.on = hostFor(n); commit([[id, n]]); }
+  showSel(); redraw();
+}
+ed.addEventListener("blur", () => { endEdit(); scrollTo(0, 0); });
+ed.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) { e.preventDefault(); endEdit(); } });
+
+/* ================= sticky notes + pictures ================= */
+const newNote = (p, c, s = "") => ({ t: "note", c, x: p.x - 95, y: p.y - 95, w: 190, h: 190, r: Math.round((Math.random() * 4 - 2) * 10) / 10, s, z: topZ() });
+let fan = 0; // notes tapped off the pad one after another don't land exactly on each other
+function middle() { const n = fan++ % 5, p = world(W / 2, H * .42); return { x: p.x + (n * 34 - 60) / cam.k, y: p.y + (n * 22 - 40) / cam.k }; }
+function stick(note, write) {
+  const id = uid(); if (tool !== "write") setTool("hand"); else endEdit(); sel.clear(); commit([[id, note]]); sel.add(id); showSel();
+  if (write) startEdit(id); else redraw();
+}
+Object.keys(PAPER).forEach(c => {
+  const b = document.createElement("button"); b.className = "pad"; b.style.setProperty("--c", PAPER[c]);
+  b.title = `${cap(c)} sticky note: click, or drag it onto the board`; b.setAttribute("aria-label", `${cap(c)} sticky note`); b.append(document.createElement("i"));
+  let start = null, id = null, dragged = false;
+  const at = e => world(e.clientX - rect.left, e.clientY - rect.top);
+  const stop = (e, drop) => {
+    if (!id) { start = null; return; }
+    const o = live.get(id); live.delete(id); G = null; id = start = null; order = null;
+    if (drop && !e.target.ownerDocument.elementsFromPoint(e.clientX, e.clientY).some(n => n.id === "tools")) stick({ ...o, z: topZ() }, true); else changed();
+  };
+  b.addEventListener("pointerdown", e => { dragged = false; start = { x: e.clientX, y: e.clientY }; b.setPointerCapture(e.pointerId); });
+  b.addEventListener("pointermove", e => {
+    if (!start) return;
+    if (!id) { if (G || Math.hypot(e.clientX - start.x, e.clientY - start.y) < 7) return; endEdit(); id = uid(); dragged = true; G = { kind: "pad" }; live.set(id, newNote(at(e), c)); }
+    const p = at(e); live.set(id, { ...live.get(id), x: p.x - 95, y: p.y - 95 }); changed();
+  });
+  b.addEventListener("pointerup", e => stop(e, true)); b.addEventListener("pointercancel", e => stop(e, false));
+  b.addEventListener("click", () => { if (!dragged) stick(newNote(middle(), c), true); dragged = false; });
+  $("#pads").append(b);
+});
+function shrink(file, max) {
+  return new Promise((ok, no) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onerror = () => { URL.revokeObjectURL(url); no(new Error("decode")); };
+    im.onload = () => {
+      const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(b => b ? ok({ b, w: c.width, h: c.height }) : no(new Error("encode")), "image/jpeg", .86);
+    };
+    im.src = url;
+  });
+}
+async function addPics(files, p) {
+  const list = [...files].filter(f => /^image\//.test(f.type));
+  if (!list.length) return toast("Only pictures can go on the board.");
+  p = p || world(W / 2, H * .42); toast("Putting up the picture");
+  for (const f of list) {
+    let im; try { im = await shrink(f, 1600); } catch (e) { toast("That picture couldn't be opened."); continue; }
+    try {
+      const key = local.get("krefter_key", ""), r = await fetch("/api/upload", { method: "POST", headers: Object.assign({ "Content-Type": "image/jpeg" }, key ? { "X-Zia-Key": key } : {}), body: im.b });
+      if (!r.ok) throw 0;
+      const src = (await r.json()).url, k = Math.min(1, 340 / Math.max(im.w, im.h)), w = im.w * k + 12, h = im.h * k + 12;
+      stick({ t: "pic", src, x: p.x - w / 2, y: p.y - h / 2, w, h, z: topZ() }); p = { x: p.x + 30, y: p.y + 30 };
+    } catch (e) { toast("The picture didn't upload. Check your connection and try again."); }
+  }
+}
+$("#pic").onclick = () => $("#file").click();
+$("#file").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) addPics(f); };
+
+/* ================= the duster ================= */
+function cut(p, x, y, r) { // rub a circle out of a stroke: null if untouched, else the pieces left
+  const inside = i => Math.hypot(p[i] - x, p[i + 1] - y) < r, out = [];
+  if (p.length === 2) return inside(0) ? [] : null;
+  let was = inside(0), touched = was, piece = was ? [] : [p[0], p[1]];
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const ax = p[i], ay = p[i + 1], dx = p[i + 2] - ax, dy = p[i + 3] - ay, fx = ax - x, fy = ay - y;
+    const a = dx * dx + dy * dy, b = 2 * (fx * dx + fy * dy), q = b * b - 4 * a * (fx * fx + fy * fy - r * r), now = inside(i + 2);
+    if (a && q > 0) {
+      const s = Math.sqrt(q), t1 = (-b - s) / (2 * a), t2 = (-b + s) / (2 * a);
+      if (t1 < 1 && t2 > 0) {
+        touched = true;
+        if (!was) { const t = clamp(t1, 0, 1); piece.push(ax + t * dx, ay + t * dy); out.push(piece); piece = []; }
+        if (!now) { const t = clamp(t2, 0, 1); piece = [ax + t * dx, ay + t * dy, p[i + 2], p[i + 3]]; }
+        was = now; continue;
+      }
+    }
+    if (!now) piece.push(p[i + 2], p[i + 3]);
+    was = now;
+  }
+  if (piece.length) out.push(piece);
+  return touched ? out.filter(s => { let l = 0; for (let i = 0; i + 3 < s.length; i += 2) l += Math.hypot(s[i + 2] - s[i], s[i + 3] - s[i + 1]); return l > .5; }) : null;
+}
+function dust(a, b) {
+  const R = TIP_DUST[tip.dust] / cam.k, n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (R / 2)) || 1;
+  for (let i = 1; i <= n; i++) {
+    const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n;
+    let any = false;
+    for (const [id, o] of scene()) {
+      const q = box(o);
+      if ((o.t !== "ink" && o.t !== "text") || x + R < q.x0 || x - R > q.x1 || y + R < q.y0 || y - R > q.y1) continue;
+      if (o.t === "text" && (x < q.x0 || x > q.x1 || y < q.y0 + (q.y1 - q.y0) * .15 || y > q.y1 - (q.y1 - q.y0) * .15)) continue; // typed words go only when rubbed right on them
+      const left = o.t === "text" ? [] : cut(o.p, x, y, R + o.w / 2);
+      if (!left) continue;
+      any = true;
+      objs.has(id) ? live.set(id, null) : live.delete(id);
+      left.forEach(p => live.set(uid(), { ...o, p: p.map(v => Math.round(v * 100) / 100) }));
+    }
+    if (any) order = null;
+  }
+}
+
+/* ================= pointers ================= */
+let G = null, penSeen = false; // G: the gesture in progress
+const fingers = new Map();
+const spot = e => ({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+const pinchOf = () => { const [a, b] = [...fingers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
+stage.addEventListener("pointerdown", e => {
+  if (e.target !== base) return;
+  e.preventDefault();
+  $("#wipeMenu").hidden = true; $("#wipe").setAttribute("aria-expanded", "false");
+  const s = spot(e), p = world(s.x, s.y), wasEditing = !!editing;
+  endEdit();
+  if (e.pointerType === "pen") penSeen = true;
+  if (e.pointerType === "touch") {
+    fingers.set(e.pointerId, s);
+    if (fingers.size === 2) { if (G) drop(true); G = { kind: "pinch", last: pinchOf() }; return; } // two fingers: move and zoom the board
+  }
+  if (G) return;
+  stage.setPointerCapture(e.pointerId);
+  const g = { id: e.pointerId, sx: s.x, sy: s.y, x: s.x, y: s.y, on: false };
+  const palm = e.pointerType === "touch" && penSeen; // with a stylus around, fingers only move the board
+  if (e.button === 1 || e.button === 2 || space || (palm && tool !== "hand")) G = { ...g, kind: "pan" };
+  else if (tool === "ink") { G = { ...g, kind: "ink", o: { t: "ink", c: color, w: Math.round(TIP_INK[tip.ink] / cam.k * 100) / 100, p: [p.x, p.y], z: 0 } }; $("#hint").hidden = true; drawOver(); }
+  else if (tool === "dust") { pointer = s; G = { ...g, kind: "dust", p }; dust(p, p); changed(); }
+  else if (tool === "wire") {
+    const id = hitAt(p, 0, canLink);
+    G = id ? { ...g, kind: "wire", oid: chain && chain !== id ? chain : id, hit: id } : { ...g, kind: "pan" };
+  }
+  else {
+    const h = handle();
+    if (h && Math.hypot(h.x - s.x, h.y - s.y) < (coarse ? 22 : 12)) { const id = [...sel][0]; G = { ...g, kind: "resize", oid: id, o: objs.get(id) }; }
+    else {
+      const id = hitAt(p);
+      if (!id) G = { ...g, kind: e.shiftKey ? "box" : "pan", busy: wasEditing || sel.size > 0 };
+      else {
+        const had = sel.has(id);
+        if (e.shiftKey) { had ? sel.delete(id) : sel.add(id); showSel(); redraw(); return; }
+        if (!had) { sel.clear(); sel.add(id); showSel(); }
+        G = { ...g, kind: "move", oid: id, had, ids: withRiders(sel), dx: 0, dy: 0 };
+      }
+    }
+  }
+  setCursor(); redraw();
+});
+stage.addEventListener("pointermove", e => {
+  const s = spot(e);
+  if (e.pointerType !== "touch") { pointer = s; if ((tool === "dust" || chain) && !G) drawOver(); }
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, s);
+  if (!G) return;
+  if (G.kind === "pinch") {
+    if (fingers.size < 2) return;
+    const n = pinchOf(), l = G.last;
+    cam.x += n.x - l.x; cam.y += n.y - l.y; zoomAt(n.x, n.y, n.d / l.d); G.last = n; return;
+  }
+  if (G.id !== e.pointerId) return;
+  const lastX = G.x, lastY = G.y; G.x = s.x; G.y = s.y;
+  if (!G.on && Math.hypot(s.x - G.sx, s.y - G.sy) > (e.pointerType === "mouse" ? 3 : 7)) G.on = true;
+  if (G.kind === "ink") {
+    const p = G.o.p;
+    if (e.shiftKey) { const q = world(s.x, s.y); G.o.p = [p[0], p[1], q.x, q.y]; } // Shift: a straight line
+    else for (const c of (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e])) {
+      const q = world(c.clientX - rect.left, c.clientY - rect.top), n = p.length, x = p[n - 2] + (q.x - p[n - 2]) * .6, y = p[n - 1] + (q.y - p[n - 1]) * .6; // take the shake out of the hand
+      if (Math.hypot(x - p[n - 2], y - p[n - 1]) * cam.k > .8) p.push(x, y);
+    }
+    if (G.o.p.length > 8000) { const end = G.o.p.slice(-2); saveInk(G.o); G.o = { ...G.o, p: end }; }
+    drawOver();
+  }
+  else if (G.kind === "dust") { if (e.pointerType === "touch") pointer = s; const q = world(s.x, s.y); dust(G.p, q); G.p = q; changed(); }
+  else if (G.kind === "pan") { if (G.on) { cam.x += s.x - lastX; cam.y += s.y - lastY; redraw(); } }
+  else if (G.kind === "move") { if (G.on) { G.dx = (s.x - G.sx) / cam.k; G.dy = (s.y - G.sy) / cam.k; redraw(); } }
+  else if (G.kind === "resize") {
+    const o = G.o, b = box(o), w0 = b.x1 - b.x0, h0 = b.y1 - b.y0, w = w0 + (s.x - G.sx) / cam.k, h = h0 + (s.y - G.sy) / cam.k;
+    const f = Math.max(w / w0, h / h0);
+    if (o.t === "note") live.set(G.oid, { ...o, w: clamp(w, 90, 1600), h: clamp(h, 70, 1600) });
+    else if (o.t === "pic") { const q = clamp(f, 50 / Math.min(w0, h0), 4000 / Math.max(w0, h0)); live.set(G.oid, { ...o, w: w0 * q, h: h0 * q }); }
+    else live.set(G.oid, { ...o, f: clamp(o.f * f, 8, 800) });
+    order = null; redraw();
+  }
+  else if (G.kind === "box" || G.kind === "wire") drawOver();
+});
+function connect(a, b) {
+  if (a === b || [...objs.values()].some(o => o.t === "link" && o.a === a && o.b === b)) return;
+  commit([[uid(), { t: "link", c: color, a, b, z: topZ() }]]);
+}
+function saveInk(o) {
+  const n = { ...o, p: o.p.map(v => Math.round(v * 100) / 100), z: topZ() }, on = hostFor(n);
+  if (on) n.on = on;
+  commit([[uid(), n]]);
+}
+function drop(cancel) { // finish the gesture; cancel = a second finger landed, so it was never meant as one
+  const g = G; G = null; setCursor();
+  if (!g) return;
+  if (g.kind === "ink") { if (!cancel) { if (g.on) { const q = world(g.x, g.y), p = g.o.p; if (Math.hypot(q.x - p[p.length - 2], q.y - p[p.length - 1]) * cam.k > .4) p.push(q.x, q.y); } saveInk(g.o); } }
+  else if (g.kind === "dust") { const ch = [...live]; live.clear(); if (cancel) order = null; else commit(ch); if (coarse) pointer = null; }
+  else if (g.kind === "resize") { const o = live.get(g.oid); live.clear(); order = null; if (o && !cancel) commit([[g.oid, o]]); }
+  else if (g.kind === "move" && !cancel) {
+    if (g.on) {
+      const list = scene().filter(e => g.ids.has(e[0]) && e[1].t !== "link").map(([id, o]) => [id, { ...shift(o, g.dx, g.dy), z: topZ() }]);
+      for (const [, o] of list) if ((o.t === "ink" || o.t === "text") && !g.ids.has(o.on)) { const on = hostFor(o); if (on) o.on = on; else delete o.on; } // moved onto, or off, a note
+      commit(list);
+    } else if (sel.size === 1 && (g.had || tool === "write")) { startEdit(g.oid); }
+    else if (sel.size > 1) { sel.clear(); sel.add(g.oid); showSel(); }
+  }
+  else if (g.kind === "pan" && !g.on && !cancel) {
+    chain = null;
+    if (tool === "write" && !g.busy) { // click an empty spot: write there
+      const p = world(g.x, g.y), f = TIP_TEXT[tip.write] / cam.k;
+      startEdit(uid(), { t: "text", c: color, f, x: p.x, y: p.y - f * LH / 2, s: "", z: topZ() });
+    } else clearSel();
+  }
+  else if (g.kind === "wire" && !cancel) {
+    const p = world(g.x, g.y), to = g.on ? hitAt(p, 0, canLink) : g.hit;
+    if (to) { connect(g.oid, to); chain = g.on ? null : to; } // clicking goes dot to dot; dragging makes one arrow
+    else { const n = newNote(p, "yellow"), id = uid(); setTool("hand"); commit([[id, n], [uid(), { t: "link", c: color, a: g.oid, b: id, z: topZ() }]]); sel.add(id); showSel(); startEdit(id); } // let go on empty board: a new note, already connected
+  }
+  else if (g.kind === "box") {
+    const a = world(Math.min(g.sx, g.x), Math.min(g.sy, g.y)), b = world(Math.max(g.sx, g.x), Math.max(g.sy, g.y));
+    for (const [id, o] of scene()) { const q = box(o); if (q.x0 >= a.x && q.x1 <= b.x && q.y0 >= a.y && q.y1 <= b.y) sel.add(id); }
+    showSel();
+  }
+  if (!editing) changed();
+}
+function lift(e) {
+  fingers.delete(e.pointerId);
+  if (!G) return;
+  if (G.kind === "pinch") { if (!fingers.size) { G = null; setCursor(); changed(); } return; } // wait for both fingers, so the last one doesn't draw
+  if (G.id === e.pointerId) drop(false);
+}
+stage.addEventListener("pointerup", lift); stage.addEventListener("pointercancel", lift);
+stage.addEventListener("pointerleave", () => { if (!G) { pointer = null; drawOver(); } });
+stage.addEventListener("contextmenu", e => { if (e.target !== ed) e.preventDefault(); });
+stage.addEventListener("wheel", e => { // same feel as Zia's map: mouse wheel and pinch zoom, two fingers on a touchpad move
+  e.preventDefault();
+  const px = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1, dx = e.deltaX * px, dy = e.deltaY * px, s = spot(e);
+  if (e.ctrlKey || e.metaKey) zoomAt(s.x, s.y, Math.exp(-clamp(dy, -50, 50) * .012));
+  else if (e.deltaMode !== 0 || (!e.deltaX && Math.abs(dy) >= 50 && Number.isInteger(dy))) zoomAt(s.x, s.y, Math.exp(-dy * .0018));
+  else { cam.x -= dx; cam.y -= dy; redraw(); }
+}, { passive: false });
+for (const t of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(t, e => e.preventDefault());
+
+/* ================= paste, drop, keyboard ================= */
+const CLIP = "application/x-zia-board";
+const dropPoint = () => pointer ? world(pointer.x, pointer.y) : world(W / 2, H * .42);
+document.addEventListener("paste", e => {
+  if (editing) return;
+  const d = e.clipboardData; if (!d) return;
+  e.preventDefault();
+  const files = [...d.files].filter(f => /^image\//.test(f.type)), mine = d.getData(CLIP), text = d.getData("text/plain").trim();
+  if (mine) {
+    try {
+      const list = JSON.parse(mine).filter(x => valid(x[1])), b = boundsOf(list.map(x => x[1])), p = dropPoint();
+      if (b) addCopies(list, p.x - (b.x0 + b.x1) / 2, p.y - (b.y0 + b.y1) / 2);
+    } catch (err) {}
+  } else if (files.length) addPics(files, dropPoint());
+  else if (text) stick(newNote(dropPoint(), "yellow", text.slice(0, 5000)));
+});
+function copy(e, remove) {
+  if (editing || !sel.size) return;
+  e.preventDefault();
+  const list = [...withLinks(withRiders(sel))].map(id => [id, objs.get(id)]);
+  e.clipboardData.setData("text/plain", list.map(x => x[1].s).filter(Boolean).join("\n\n"));
+  e.clipboardData.setData(CLIP, JSON.stringify(list));
+  if (remove) removeSel();
+}
+document.addEventListener("copy", e => copy(e)); document.addEventListener("cut", e => copy(e, true));
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => {
+  e.preventDefault(); const s = spot(e), p = world(s.x, s.y), text = e.dataTransfer.getData("text/plain").trim();
+  if (e.dataTransfer.files.length) addPics(e.dataTransfer.files, p); else if (text) stick(newNote(p, "yellow", text.slice(0, 5000)));
+});
+document.addEventListener("keydown", e => {
+  if (editing) return;
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey || e.metaKey) {
+    if (k === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    else if (k === "y") { e.preventDefault(); redo(); }
+    else if (k === "d" && sel.size) { e.preventDefault(); duplicate(); }
+    else if (k === "a") { e.preventDefault(); setTool("hand"); for (const id of objs.keys()) sel.add(id); showSel(); redraw(); }
+    return;
+  }
+  if (e.altKey) return;
+  if (e.code === "Space") { if (e.target.closest && e.target.closest("button, a")) return; e.preventDefault(); if (!space) { space = true; setCursor(); } }
+  else if ((k === "delete" || k === "backspace") && sel.size) { e.preventDefault(); removeSel(); }
+  else if (k === "escape") { $("#wipeMenu").hidden = true; chain = null; clearSel(); redraw(); }
+  else if (/^[1-4]$/.test(k)) { color = Object.keys(INK)[k - 1]; showTip(); }
+  else if (k === "v") setTool("hand"); else if (k === "e") setTool("dust"); else if (k === "c") setTool("wire"); else if (k === "d") setTool("ink"); else if (k === "t") { e.preventDefault(); setTool("write"); }
+  else if (k === "n") { e.preventDefault(); stick(newNote(dropPoint(), "yellow"), true); }
+  else if (k === "0") fit(); else if (k === "+" || k === "=") zoomAt(W / 2, H / 2, 1.2); else if (k === "-") zoomAt(W / 2, H / 2, 1 / 1.2);
+});
+document.addEventListener("keyup", e => { if (e.code === "Space") { space = false; setCursor(); } });
+addEventListener("blur", () => { space = false; setCursor(); });
+
+/* ================= corners ================= */
+$("#undo").onclick = undo; $("#redo").onclick = redo;
+$("#zoomIn").onclick = () => zoomAt(W / 2, H / 2, 1.25); $("#zoomOut").onclick = () => zoomAt(W / 2, H / 2, .8); $("#zoomPct").onclick = fit;
+$("#wipe").onclick = () => { const m = $("#wipeMenu"); m.hidden = !m.hidden; $("#wipe").setAttribute("aria-expanded", String(!m.hidden)); };
+document.addEventListener("pointerdown", e => { if (!e.target.closest("#wipeMenu, #wipe")) { $("#wipeMenu").hidden = true; $("#wipe").setAttribute("aria-expanded", "false"); } });
+function wipe(all) {
+  $("#wipeMenu").hidden = true; endEdit(); clearSel();
+  const ids = [...objs].filter(([, o]) => all || o.t === "ink" || o.t === "text" || o.t === "link").map(([id]) => [id, null]);
+  if (!ids.length) return toast("Nothing to wipe.");
+  commit(ids); toast(all ? "Board cleared" : "Marker wiped off", undo);
+}
+$("#wipeInk").onclick = () => wipe(false); $("#wipeAll").onclick = () => wipe(true);
+$("#snap").onclick = () => {
+  endEdit();
+  const list = scene(), b = boundsOf(list.map(e => e[1]));
+  if (!b) return toast("The board is empty.");
+  const m = 40, w = b.x1 - b.x0 + m * 2, h = b.y1 - b.y0 + m * 2, k = Math.min(2, 5000 / Math.max(w, h)), c = document.createElement("canvas");
+  c.width = Math.ceil(w * k); c.height = Math.ceil(h * k);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.setTransform(k, 0, 0, k, (m - b.x0) * k, (m - b.y0) * k);
+  list.forEach(([id, o]) => paint(g, id, o, k));
+  c.toBlob(blob => {
+    if (!blob) return toast("The picture couldn't be made.");
+    const a = document.createElement("a"), d = new Date();
+    a.href = URL.createObjectURL(blob); a.download = `whiteboard-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.png`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }, "image/png");
+};
+$("#ai").onclick = async () => { // works from any folder: the helper script is served by this site
+  const site = location.origin, at = site === "https://zia.sprintevent.co.in" ? "" : ` --site ${site}`;
+  const msg = `You can draft on my whiteboard (${site}/board). Download ${site}/zia-board.py, run "python zia-board.py help${at}" and follow it. Look at what is already there with "python zia-board.py show${at}" first.\n\nPut this on the board: `;
+  try { await navigator.clipboard.writeText(msg); toast("Copied. Paste it into Claude Code or Codex and say what to draft."); }
+  catch (e) { toast("Couldn't copy. Allow clipboard access and try again."); }
+};
+let toastEl = null;
+function toast(text, back, label = "Undo") {
+  if (toastEl) toastEl.remove();
+  const t = toastEl = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); t.append(text);
+  if (back) { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { back(); t.remove(); }; t.append(b); }
+  document.body.append(t); setTimeout(() => t.remove(), back ? 7000 : 3500);
+}
+
+/* ================= start ================= */
+for (const [id, v] of pending) if (v) objs.set(id, v); // anything that didn't get saved last time
+new ResizeObserver(resize).observe(stage);
+resize(); setTool("write"); changed(); showSave(); pull(); if (pending.size) queueFlush(0);
+if (document.fonts) Promise.all([document.fonts.load("400 20px Kalam"), document.fonts.load("700 20px Kalam")]).then(() => { boxes = new WeakMap(); layouts = new WeakMap(); redraw(); }).catch(() => {});
+</script>
+</body>
+</html>
