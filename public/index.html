@@ -890,14 +890,18 @@ const CATS = {
 };
 // Separate boards on the same site: /hari, /keerthi and /indira have one parent node and their own saved data.
 const PROFILES = { hari: { name: "Hari Haran" }, keerthi: { name: "Keerthilakshmi" }, indira: { name: "Indira" },
-  plan: { name: "Founder plan", center: "Plan", cats: ["Other"] } }; // /plan: you + your co-founder, a mind map
+  hadriel: { name: "Hadriel Albert" }, // has their own plan (/hadriel/plan) and whiteboard (/hadriel/board)
+  plan: { name: "Founder plan", center: "Plan", cats: ["Other"], tree: true, home: "" }, // /plan: you + your co-founder, a mind map
+  "hadriel-plan": { name: "Hadriel's plan", center: "Plan", cats: ["Other"], tree: true, home: "hadriel" } };
 const PROFILE = (() => {
-  const u = (location.pathname.replace(/^\/+|\/+$/g, "") || new URLSearchParams(location.search).get("u") || "").toLowerCase();
+  const u = (location.pathname.replace(/^\/+|\/+$/g, "").replace(/\//g, "-") || new URLSearchParams(location.search).get("u") || "").toLowerCase();
   return PROFILES[u] ? u : "";
 })();
 const SINGLE = !!PROFILE;
 if (SINGLE) CATS.student = PROFILES[PROFILE].cats || ["Exam", "Assignment", "Project", "Lab", "Work", "Personal", "Other"]; // everything lives on one side
-const PLAN = PROFILE === "plan";
+const PLAN = !!(PROFILE && PROFILES[PROFILE].tree);
+const HOME = PLAN ? PROFILES[PROFILE].home : PROFILE; // whose pages these are: "" = the owner
+const HAS_PLAN = !!PROFILES[HOME ? HOME + "-plan" : "plan"], HOME_URL = HOME ? "/" + HOME : "";
 if (PLAN) document.documentElement.classList.add("plan");
 const CENTER = (PROFILE && PROFILES[PROFILE].center) || "You";
 const pkey = k => PROFILE ? k + "@" + PROFILE : k; // localStorage key for this board
@@ -2354,7 +2358,7 @@ async function runCommand(text) {
 }
 
 /* chat UI */
-const SUGGEST = PLAN ? ["Add a topic Launch, with Landing page and Pricing under it", "Under Pricing add Freemium tier", "Karthik: email investors by Friday", "What's still open?"]
+const SUGGEST = PLAN ? ["Add a topic Launch, with Landing page and Pricing under it", "Under Pricing add Freemium tier", (HOME ? "Send the first draft by Friday" : "Karthik: email investors by Friday"), "What's still open?"]
   : SINGLE ? ["What should I focus on first?", "What exams do I have?", "Lab record due tomorrow", "Assignment due Friday, high priority"]
   : ["What should I focus on first?", "DBMS record due tomorrow", "Investor call on Friday, high priority", "How balanced is my week?"];
 const animatedMsgs = new WeakSet();
@@ -2363,7 +2367,7 @@ function renderChat() {
   if (!chat.length) {
     const w = el("div", "welcome");
     w.append(el("div", "mini-orb"), el("h3", null, PLAN ? "Let's plan." : "What's on your plate?"),
-      el("p", null, PLAN ? "Map the meeting: topics on the left, ideas and steps branching right. Use the toolbar (Tab adds a child, Enter a sibling) or just tell Zia. You both see changes live." : (SINGLE ? "Tell Zia what you have. It keeps track, puts deadlines on your calendar and flags what needs attention." : "Tell Zia about coursework or company work. It keeps track, puts deadlines on your calendar and flags what needs attention.")));
+      el("p", null, PLAN ? (HOME ? "Map your plan" : "Map the meeting") + ": topics on the left, ideas and steps branching right. Use the toolbar (Tab adds a child, Enter a sibling) or just tell Zia." + (HOME ? "" : " You both see changes live.") : (SINGLE ? "Tell Zia what you have. It keeps track, puts deadlines on your calendar and flags what needs attention." : "Tell Zia about coursework or company work. It keeps track, puts deadlines on your calendar and flags what needs attention.")));
     const s = el("div", "sugg");
     SUGGEST.forEach(q => { const b = el("button", null, q); b.onclick = () => runCommand(q); s.append(b); });
     w.append(s); box.append(w);
@@ -3364,9 +3368,9 @@ async function boot() {
   if (PLAN) setTimeout(() => setPlanView(rndView ? "rnd" : "map"), 0);
   if (settings.panelClosed && !isMobile()) setPanel(false, true);
   if (PLAN) $("#hint").textContent = "Press Tab or tap Topic to start the map, or just tell Zia what you're planning.";
-  if (!PROFILE || PLAN) { // only your own board and the plan link to each other
-    const b = $("#btnPlan"); b.hidden = false; $("#btnBoard").hidden = false;
-    b.href = PLAN ? "/" : "/plan"; b.title = PLAN ? "Back to your board" : "Planning board for meetings with your co-founder";
+  if (HAS_PLAN) { // a board, its plan and its whiteboard link to each other; the other friends' boards have neither
+    const b = $("#btnPlan"); b.hidden = false; $("#btnBoard").hidden = false; $("#btnBoard").href = HOME_URL + "/board";
+    b.href = PLAN ? HOME_URL || "/" : HOME_URL + "/plan"; b.title = PLAN ? "Back to your board" : HOME ? "Your planning board" : "Planning board for meetings with your co-founder";
     b.querySelector("span").textContent = PLAN ? "My board" : "Plan";
   }
   if (SINGLE) $("#brandSub").textContent = PROFILES[PROFILE].name;

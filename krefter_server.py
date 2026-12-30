@@ -85,10 +85,12 @@ Rules:
 - Never claim you changed something you did not put in actions. Don't read out ids or dates in YYYY-MM-DD form; say "Friday", "tomorrow"."""
 
 
-# Separate boards picked by ?u= (the page sends it from /hari, /keerthi, /indira, /plan); same list as lib/zia.js.
+# Separate boards picked by ?u= (the page sends it from /hari, /keerthi, /indira, /hadriel, /plan, /hadriel/plan); same list as lib/zia.js.
 # "single" boards have one parent node ("You") instead of the Student and Founder hubs.
 PROFILES = {"": {"name": "", "single": False}, "hari": {"name": "Hari Haran", "single": True}, "keerthi": {"name": "Keerthilakshmi", "single": True}, "indira": {"name": "Indira", "single": True},
-            "plan": {"name": "Founder plan", "single": True, "tree": True, "about": "two startup co-founders planning together in their meetings", "cats": ["Other"]}}
+            "plan": {"name": "Founder plan", "single": True, "tree": True, "about": "two startup co-founders planning together in their meetings", "cats": ["Other"]},
+            "hadriel": {"name": "Hadriel Albert", "single": True},
+            "hadriel-plan": {"name": "Hadriel's plan", "single": True, "tree": True, "who": "Hadriel", "about": "Hadriel Albert, who is mapping out their plans", "cats": ["Other"]}}
 SINGLE_CATS = ["Exam", "Assignment", "Project", "Lab", "Work", "Personal", "Other"]
 
 
@@ -110,7 +112,7 @@ def system_for(u):
     s = s.replace("; gently flag if student or founder work is being neglected", "")
     if p.get("about"):
         s = s.replace("You are not a tutor: don't explain study topics.",
-                      "Capture the plan as it is discussed: put the owner's name in an action item's title when one is said (e.g. \"Karthik: email investors\").")
+                      "Capture the plan as it is discussed: put the owner's name in an action item's title when one is said (e.g. \"" + p.get("who", "Karthik") + ": email investors\").")
     return s
 
 
@@ -232,40 +234,45 @@ def write_store(data, u=""):
         os.replace(tmp, store_path(u))
 
 
-# The whiteboard (/board): one entry per stroke, note, picture or piece of writing; same behaviour as functions/api/board.js.
-BOARD = os.path.join(HERE, "krefter_store.board.json")
+# The whiteboards (/board, /hadriel/board): one entry per stroke, note, picture or piece of writing; same behaviour as functions/api/board.js.
+BOARDS = {"": os.path.join(HERE, "krefter_store.board.json"), "hadriel": os.path.join(HERE, "krefter_store.board.hadriel.json")}
 BOARD_ID = re.compile(r"^[a-z0-9]{6,40}$")
 
 
-def read_board():
-    if not os.path.exists(BOARD):
+def board_of(raw_path):
+    query = urllib.parse.parse_qs(raw_path.split("?", 1)[1] if "?" in raw_path else "")
+    return BOARDS.get((query.get("u") or [""])[0].lower())  # None = unknown board
+
+
+def read_board(path):
+    if not os.path.exists(path):
         return {"seq": 0, "objs": {}}
-    with open(BOARD, "r", encoding="utf-8") as f:
+    with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
-def board_since(since):
+def board_since(path, since):
     with store_lock:
-        b = read_board()
+        b = read_board(path)
     rows = sorted(((o["seq"], i, o["v"]) for i, o in b["objs"].items() if o["seq"] > since and (o["v"] is not None or since > 0)), key=lambda r: r[0])
     page = rows[:1500]
     return {"seq": page[-1][0] if page else since, "more": len(page) == 1500, "objs": [{"id": i, "v": v} for _, i, v in page]}
 
 
-def board_apply(ops):
+def board_apply(path, ops):
     if not isinstance(ops, list) or not 0 < len(ops) <= 400:
         raise ValueError("bad ops")
     for o in ops:
         if not isinstance(o, dict) or not BOARD_ID.match(str(o.get("id"))) or not (o.get("v") is None or isinstance(o["v"], dict)):
             raise ValueError("bad op")
     with store_lock:
-        b = read_board()
+        b = read_board(path)
         for o in ops:
             b["seq"] += 1
             b["objs"][o["id"]] = {"v": o.get("v"), "seq": b["seq"]}
-        with open(BOARD + ".tmp", "w", encoding="utf-8") as f:
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
             json.dump(b, f, ensure_ascii=False)
-        os.replace(BOARD + ".tmp", BOARD)
+        os.replace(path + ".tmp", path)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -295,8 +302,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
-        board = path.rstrip("/") == "/board"
-        if board or path in ("/", "/index.html", "/krefter.html") or path.strip("/").lower() in PROFILES:
+        board = path.rstrip("/").lower() in ("/board", *("/" + u + "/board" for u in BOARDS if u))
+        if board or path in ("/", "/index.html", "/krefter.html") or path.strip("/").lower().replace("/", "-") in PROFILES:
             with open(os.path.join(HERE, "public", "board.html" if board else "index.html"), "rb") as f:
                 raw = f.read()
             self.send_response(200)
@@ -337,8 +344,10 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authed():
                 return self.send_json(401, {"error": "locked"})
             query = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+            if board_of(self.path) is None:
+                return self.send_json(404, {"error": "unknown board"})
             since = (query.get("since") or ["0"])[0]
-            self.send_json(200, board_since(int(since) if since.isdigit() else 0))
+            self.send_json(200, board_since(board_of(self.path), int(since) if since.isdigit() else 0))
         elif path == "/api/health":
             self.send_json(200, {"ai": bool(KEY), "model": MODEL, "locked": bool(PASSCODE)})
         elif path == "/api/items":
@@ -396,11 +405,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == "/api/upload":
             return self.upload()
-        if self.path == "/api/board":
+        if self.path.split("?", 1)[0] == "/api/board":
             if not self.authed():
                 return self.send_json(401, {"error": "locked"})
+            if board_of(self.path) is None:
+                return self.send_json(404, {"error": "unknown board"})
             try:
-                board_apply(self.read_json().get("ops"))
+                board_apply(board_of(self.path), self.read_json().get("ops"))
                 return self.send_json(200, {"ok": True})
             except Exception as e:
                 return self.send_json(400, {"error": type(e).__name__})

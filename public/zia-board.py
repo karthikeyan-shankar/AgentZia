@@ -6,6 +6,7 @@
   python zia-board.py erase ID [ID ...]    take things off the board (only when the owner asks)
 
 Options:  --site URL   another copy of the site (default https://zia.sprintevent.co.in)
+          --board NAME somebody else's whiteboard, e.g. hadriel for /hadriel/board (default: the owner's /board)
           --at X,Y     where the draft's 0,0 goes (default: empty space to the right of what is there)
 
 plan.json is a JSON list. The board draws items in list order, as if someone is writing them.
@@ -39,6 +40,7 @@ import time
 import urllib.error
 import urllib.request
 
+BOARD = ""  # set by --board
 INK, PAPER = ("black", "blue", "red", "green"), ("yellow", "pink", "blue", "green", "orange")
 GAP = 60
 
@@ -51,6 +53,8 @@ def call(site, path, body=None):
     headers = {"Content-Type": "application/json", "User-Agent": "zia-board/1"}
     if os.environ.get("ZIA_PASSCODE"):
         headers["X-Zia-Key"] = os.environ["ZIA_PASSCODE"]
+    if BOARD:
+        path += ("&" if "?" in path else "?") + "u=" + BOARD
     req = urllib.request.Request(site + path, data=None if body is None else json.dumps(body).encode("utf-8"), headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
@@ -198,7 +202,7 @@ def draft(site, items, at):
         ops.append({"id": new_id(), "v": {"t": "link", "c": colour(item, INK, "black"), "a": ids[0], "b": ids[1], "z": z + n}})
     save(site, ops)
     new = [(o["id"], o["v"], box(o["v"])) for o in ops if o["v"]["t"] != "link"]
-    print(f"{len(ops)} items are on the board: {site}/board")
+    print(f"{len(ops)} items are on the board: {site}{BOARD and '/' + BOARD}/board")
     for i, v, b in new:
         print(f'  {i}  x={b[0]:.0f} y={b[1]:.0f}  {v.get("s", "")[:60]!r}')
     mine = {i for i, _, _ in new}
@@ -222,10 +226,11 @@ def show(site):
 
 
 def main():
+    global BOARD
     for s in (sys.stdout, sys.stderr):
         s.reconfigure(encoding="utf-8", errors="replace")
     args, site, at = sys.argv[1:], os.environ.get("ZIA_SITE", "https://zia.sprintevent.co.in"), None
-    for flag in ("--site", "--at"):
+    for flag in ("--site", "--board", "--at"):
         if flag in args:
             i = args.index(flag)
             if i + 1 >= len(args):
@@ -234,6 +239,10 @@ def main():
             del args[i:i + 2]
             if flag == "--site":
                 site = value.rstrip("/")
+            elif flag == "--board":
+                if not re.match(r"^[a-z]+$", value):
+                    stop("--board is a name such as hadriel")
+                BOARD = value
             else:
                 if not re.match(r"^-?\d+(\.\d+)?,-?\d+(\.\d+)?$", value):
                     stop("--at needs X,Y, for example --at=0,500 or --at 0,500")

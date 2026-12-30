@@ -17,6 +17,8 @@ Tell Zia what you have; it tracks it on a node map, a calendar and a task list, 
 `/board` is a plain whiteboard: click and type to write in marker, stick notes, connect them with arrows.
 Claude Code, Codex and other agents can draft on it with `public/zia-board.py` (run it with `help`), or use the "Draft with AI" button on the board.
 
+Hadriel Albert has a separate board, plan and whiteboard at `/hadriel`, `/hadriel/plan` and `/hadriel/board`.
+
 ## Host on Cloudflare Pages (free)
 
 The `functions/` folder is the online backend; `public/` is the app.

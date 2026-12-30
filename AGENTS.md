@@ -12,5 +12,7 @@ The owner plans here: words in marker, sticky notes, arrows between them. When t
     python public/zia-board.py show          look at what is already there first
     python public/zia-board.py draft FILE    add items
 
+`/board` is the owner's. Hadriel Albert has their own at `/hadriel/board`: add `--board hadriel`, and use it only when Hadriel is named.
+
 This changes the live board their co-founder also sees. Add to it freely when asked to draft; change or erase existing things only when asked.
 To try something out, run `python krefter_server.py` and add `--site http://localhost:8765`.

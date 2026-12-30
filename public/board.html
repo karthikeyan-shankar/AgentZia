@@ -144,6 +144,11 @@ const inkHex = c => INK[c] || INK.black, paperHex = c => PAPER[c] || PAPER.yello
 const FONT = 'Kalam, "Segoe Print", cursive', LH = 1.3, PAD = 15;
 const TIP_INK = [2.5, 4.5, 9], TIP_TEXT = [22, 34, 56], TIP_DUST = [13, 26, 46]; // on-screen px
 
+const WHO = { hadriel: "Hadriel" }; // people with their own whiteboard: /hadriel/board
+const BOARD = (u => WHO[u] ? u : "")((location.pathname.match(/^\/([a-z]+)\/board\/?$/i) || ["", ""])[1].toLowerCase());
+const key = k => BOARD ? k + "@" + BOARD : k; // this browser's copy of unsent work and view, per board
+if (BOARD) { document.title = `Zia · ${WHO[BOARD]}'s whiteboard`; $(".corner a").href = "/" + BOARD; }
+
 /* ================= what is on the board ================= */
 // objs: id -> object. Objects are never changed in place, only replaced (so undo and the caches below stay simple).
 //   ink  {t, c, w, p:[x,y,x,y…], z, on}     one marker stroke; `on` = the note or picture it was drawn on, so it travels with it
@@ -205,13 +210,13 @@ function changed() {
 }
 
 /* ================= saving + the other person's changes ================= */
-const pending = new Map(local.get("zia_board_unsent", []).filter(e => Array.isArray(e) && (e[1] === null || valid(e[1]))));
+const pending = new Map(local.get(key("zia_board_unsent"), []).filter(e => Array.isArray(e) && (e[1] === null || valid(e[1]))));
 let sending = null, since = 0, loaded = false, pulling = false, batch = 300, retry = 0, flushTimer = 0, offline = false, locked = false;
-const savePending = () => local.set("zia_board_unsent", [...(sending || []), ...pending]);
-function api(opts = {}, q = "") {
-  const key = local.get("krefter_key", "");
-  opts.headers = Object.assign({ "Content-Type": "application/json" }, key ? { "X-Zia-Key": key } : {});
-  return fetch("/api/board" + q, opts);
+const savePending = () => local.set(key("zia_board_unsent"), [...(sending || []), ...pending]);
+function api(opts = {}, since = null) {
+  const pass = local.get("krefter_key", ""), q = [BOARD && "u=" + BOARD, since !== null && "since=" + since].filter(Boolean).join("&");
+  opts.headers = Object.assign({ "Content-Type": "application/json" }, pass ? { "X-Zia-Key": pass } : {});
+  return fetch("/api/board" + (q && "?" + q), opts);
 }
 function showSave() {
   const s = $("#save"), busy = pending.size || sending;
@@ -252,7 +257,7 @@ async function pull() {
   pulling = true;
   try {
     for (let more = true; more;) {
-      const r = await api({}, "?since=" + since);
+      const r = await api({}, since);
       if (r.status === 401) { locked = true; break; }
       if (!r.ok) throw new Error(r.status);
       const d = await r.json(), fresh = [];
@@ -280,14 +285,14 @@ setInterval(pull, 3000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });
 addEventListener("online", () => { retry = 0; flush(); pull(); });
 addEventListener("pagehide", () => { // last strokes before the tab closes; anything too big for this is kept and sent next time
-  endEdit(); local.set("zia_board_cam", cam);
+  endEdit(); local.set(key("zia_board_cam"), cam);
   const body = JSON.stringify({ ops: [...pending].slice(0, 300).map(([id, v]) => ({ id, v })) });
   if (pending.size && body.length < 60000) api({ method: "POST", body, keepalive: true }).catch(() => {});
 });
 
 /* ================= view ================= */
 const stage = $("#stage"), base = $("#base"), over = $("#over"), cx = base.getContext("2d"), ox = over.getContext("2d");
-const savedCam = (c => c && num(c.x) && num(c.y) && c.k > 0 ? c : null)(local.get("zia_board_cam", null));
+const savedCam = (c => c && num(c.x) && num(c.y) && c.k > 0 ? c : null)(local.get(key("zia_board_cam"), null));
 let cam = savedCam || { x: 0, y: 0, k: 1 }, W = 0, H = 0, dpr = 1, rect = { left: 0, top: 0 }, raf = 0;
 const coarse = matchMedia("(pointer: coarse)").matches;
 const world = (sx, sy) => ({ x: (sx - cam.x) / cam.k, y: (sy - cam.y) / cam.k });
@@ -978,8 +983,8 @@ $("#snap").onclick = () => {
   }, "image/png");
 };
 $("#ai").onclick = async () => { // works from any folder: the helper script is served by this site
-  const site = location.origin, at = site === "https://zia.sprintevent.co.in" ? "" : ` --site ${site}`;
-  const msg = `You can draft on my whiteboard (${site}/board). Download ${site}/zia-board.py, run "python zia-board.py help${at}" and follow it. Look at what is already there with "python zia-board.py show${at}" first.\n\nPut this on the board: `;
+  const site = location.origin, at = (BOARD ? ` --board ${BOARD}` : "") + (site === "https://zia.sprintevent.co.in" ? "" : ` --site ${site}`);
+  const msg = `You can draft on my whiteboard (${site}${BOARD && "/" + BOARD}/board). Download ${site}/zia-board.py, run "python zia-board.py help${at}" and follow it. Look at what is already there with "python zia-board.py show${at}" first.\n\nPut this on the board: `;
   try { await navigator.clipboard.writeText(msg); toast("Copied. Paste it into Claude Code or Codex and say what to draft."); }
   catch (e) { toast("Couldn't copy. Allow clipboard access and try again."); }
 };
